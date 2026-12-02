@@ -14,6 +14,7 @@ use crate::{
             weapon::{WeaponEntity, weapon_from_handle},
         },
     },
+    math::{ray_box_distance, ray_capsule_distance, ray_sphere_distance},
 };
 
 #[derive(Clone, Copy, Debug)]
@@ -219,20 +220,15 @@ impl Player {
                         let inverse = bone.matrix.inverse();
                         let local_origin = inverse.transform_point3(origin);
                         let local_direction = inverse.transform_vector3(direction);
-                        Self::ray_box_distance(
-                            local_origin,
-                            local_direction,
-                            hitbox.min,
-                            hitbox.max,
-                        )
+                        ray_box_distance(local_origin, local_direction, hitbox.min, hitbox.max)
                     }
-                    1 => Self::ray_sphere_distance(
+                    1 => ray_sphere_distance(
                         origin,
                         direction,
                         bone.matrix.transform_point3(hitbox.min),
                         hitbox.radius,
                     ),
-                    2 => Self::ray_capsule_distance(
+                    2 => ray_capsule_distance(
                         origin,
                         direction,
                         bone.matrix.transform_point3(hitbox.min),
@@ -267,79 +263,6 @@ impl Player {
             .into_iter()
             .map(BoneTransform::from_memory)
             .collect()
-    }
-
-    fn ray_box_distance(origin: Vec3, direction: Vec3, min: Vec3, max: Vec3) -> Option<f32> {
-        let inverse = Vec3::ONE / direction;
-        let first = (min - origin) * inverse;
-        let second = (max - origin) * inverse;
-        let near = first.min(second);
-        let far = first.max(second);
-        let near = near.x.max(near.y).max(near.z);
-        let far = far.x.min(far.y).min(far.z);
-        (near <= far && far >= 0.0).then_some(near.max(0.0))
-    }
-
-    fn ray_sphere_distance(
-        origin: Vec3,
-        direction: Vec3,
-        center: Vec3,
-        radius: f32,
-    ) -> Option<f32> {
-        let offset = origin - center;
-        let projection = offset.dot(direction);
-        let discriminant = projection * projection - (offset.length_squared() - radius * radius);
-        if discriminant < 0.0 {
-            return None;
-        }
-        let root = discriminant.sqrt();
-        let near = -projection - root;
-        let far = -projection + root;
-        if near >= 0.0 {
-            Some(near)
-        } else if far >= 0.0 {
-            Some(far)
-        } else {
-            None
-        }
-    }
-
-    fn ray_capsule_distance(
-        origin: Vec3,
-        direction: Vec3,
-        start: Vec3,
-        end: Vec3,
-        radius: f32,
-    ) -> Option<f32> {
-        let axis = end - start;
-        let offset = origin - start;
-        let axis_length_squared = axis.length_squared();
-        let axis_direction = axis.dot(direction);
-        let axis_offset = axis.dot(offset);
-        let direction_offset = direction.dot(offset);
-        let offset_length_squared = offset.length_squared();
-        let a = axis_length_squared - axis_direction * axis_direction;
-        let b = axis_length_squared * direction_offset - axis_offset * axis_direction;
-        let c = axis_length_squared * offset_length_squared
-            - axis_offset * axis_offset
-            - radius * radius * axis_length_squared;
-        let discriminant = b * b - a * c;
-        let body_hit = if a > f32::EPSILON && discriminant >= 0.0 {
-            let distance = (-b - discriminant.sqrt()) / a;
-            let along_axis = axis_offset + distance * axis_direction;
-            (distance >= 0.0 && (0.0..=axis_length_squared).contains(&along_axis))
-                .then_some(distance)
-        } else {
-            None
-        };
-        [
-            body_hit,
-            Self::ray_sphere_distance(origin, direction, start, radius),
-            Self::ray_sphere_distance(origin, direction, end, radius),
-        ]
-        .into_iter()
-        .flatten()
-        .min_by(f32::total_cmp)
     }
 
     pub fn weapon(&self, cs2: &CS2) -> Weapon {

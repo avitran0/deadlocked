@@ -1,11 +1,23 @@
 use egui::{Color32, Painter, Pos2, Stroke, pos2, vec2};
-use shared::{Data, WeaponClass};
+use shared::{Data, Weapon, WeaponClass};
 
 use crate::{
-    config::aim::KeyMode, config::text::TextPosition, math::world_to_screen, ui::app::AppState,
+    config::aim::{AimbotConfig, KeyMode},
+    config::text::TextPosition,
+    math::world_to_screen,
+    ui::app::AppState,
 };
 
 impl AppState {
+    fn aimbot_config(&self, weapon: &Weapon) -> &AimbotConfig {
+        if let Some(weapon_config) = self.config.aim.weapons.get(weapon)
+            && weapon_config.aimbot.enable_override
+        {
+            return &weapon_config.aimbot;
+        }
+        &self.config.aim.global.aimbot
+    }
+
     pub fn overlay_debug(&self, painter: &Painter, data: &Data) {
         if self.config.hud.debug {
             painter.line(
@@ -253,6 +265,29 @@ impl AppState {
 
         let radius = self.calculate_fov_radius(data, target_fov);
         self.draw_fov_circle_impl(painter, data, radius, color);
+    }
+
+    pub fn draw_status_text(&self, painter: &Painter, data: &Data) {
+        let cat = &self.config.hud.overlay_text.status_text;
+        let size = [data.window_size.x, data.window_size.y];
+        let labels = [
+            (data.aimbot_active, "aimbot active"),
+            (data.triggerbot_active, "trigger active"),
+            (data.grenade_align_active, "grenade align active"),
+        ];
+
+        let mut offset = 0.0;
+        for (_, label) in labels.iter().filter(|(active, _)| *active) {
+            self.text_sized(
+                painter,
+                label,
+                screen_anchor(size, cat.position, 8.0, 8.0 + offset),
+                cat.align.to_align2(),
+                cat.color,
+                cat.font_size,
+            );
+            offset += cat.font_size;
+        }
     }
 
     pub fn draw_hitmarker(&self, painter: &Painter, data: &Data) {

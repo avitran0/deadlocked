@@ -5,12 +5,12 @@ Feature additions should be talked through with the maintainer first.
 
 ## Project overview
 
-- [`cs2`](/src/cs2) contains all the game-specific code
-  - [`entity`](/src/cs2/entity) contains everything relating to in-game entities, like players, grenades, and weapons
-  - [`features`](/src/cs2/features) should be self-explanatory
-- [`ui`](/src/ui) contains both the gui and overlay code
-- [`parser`](/src/parser) contains a bvh implementation, for fast visibility lookups
-- [`os`](/src/os) contains low-level os interactions, like reading/writing memory and mouse input
+- [`cs2`](/cheat/src/cs2) contains all the game-specific code
+  - [`entity`](/cheat/src/cs2/entity) contains everything relating to in-game entities, like players, grenades, and weapons
+  - [`features`](/cheat/src/cs2/features) should be self-explanatory
+- [`ui`](/cheat/src/ui) contains both the gui and overlay code
+- [`parser`](/cheat/src/parser) contains a bvh implementation, for fast visibility lookups
+- [`os`](/cheat/src/os) contains low-level os interactions, like reading/writing memory and mouse input
 
 ## What i won't merge
 

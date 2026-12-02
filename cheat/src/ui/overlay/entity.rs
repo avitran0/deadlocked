@@ -6,7 +6,10 @@ use shared::{ChickenBones, ChickenInfo, Data, EntityInfo, GrenadeInfo, InfernoIn
 use crate::{
     config::player::DrawMode,
     math::world_to_screen,
-    ui::{app::AppState, overlay::convex_hull, trail::Trail},
+    ui::{
+        app::AppState, overlay::box_geometry::BoxCorners, overlay::geometry::convex_hull,
+        trail::Trail,
+    },
 };
 
 impl AppState {
@@ -203,7 +206,7 @@ impl AppState {
 
         // box
         if self.config.player.draw_box != DrawMode::None {
-            let Some((tl, tr, bl, br)) = Self::calculate_box_corners(&screen_bones) else {
+            let Some(corners) = BoxCorners::from_points(&screen_bones) else {
                 return;
             };
 
@@ -213,7 +216,7 @@ impl AppState {
                 self.config.player.box_invisible_color
             };
             let stroke = Stroke::new(self.config.hud.line_width, box_color);
-            self.draw_gap_box(painter, tl, tr, bl, br, stroke);
+            corners.draw_gap(painter, stroke);
         }
 
         // skeleton

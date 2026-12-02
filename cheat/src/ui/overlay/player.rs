@@ -1,17 +1,11 @@
-use std::{
-    collections::HashMap,
-    time::{Duration, Instant},
-};
-
-use egui::{Color32, Painter, Pos2, Stroke, pos2};
-use shared::{Bones, Data, PlayerData, SoundType};
+use egui::{Color32, Painter, Pos2, Stroke};
+use shared::{Bones, Data, PlayerData};
 
 use crate::{
     config::player::{
         BoxMode, DrawMode, SnaplineAnchor, SnaplineMode, SnaplineTarget, VisibilityMode,
     },
-    config::text::TextPosition,
-    math::{CYLINDER_SAMPLES, world_to_screen, world_to_screen_normalized},
+    math::{world_to_screen, world_to_screen_normalized},
     ui::{app::AppState, color::Colors},
 };
 
@@ -37,55 +31,6 @@ impl AppState {
             self.player_tracers(painter, player, data, sound_alpha);
         }
         self.skeleton(painter, player, data, sound_alpha);
-    }
-
-    pub fn player_sound_alpha(
-        &self,
-        player: &PlayerData,
-        sound_event: Option<&(Instant, SoundType)>,
-        data: &Data,
-    ) -> Option<f32> {
-        if self.config.player.sound.show_visible && player.visible {
-            return Some(1.0);
-        }
-
-        let Some((time, sound_type)) = sound_event else {
-            return Some(0.0);
-        };
-
-        let local_player = &data.local_player;
-        let max_distance = match sound_type {
-            SoundType::Footstep => self.config.player.sound.footstep_diameter,
-            SoundType::Gunshot => self.config.player.sound.gunshot_diameter,
-            SoundType::Weapon => self.config.player.sound.weapon_diameter,
-        };
-        if local_player.position.distance(player.position) > max_distance {
-            return Some(0.0);
-        }
-
-        if time.elapsed() > self.total_sound_duration() {
-            return Some(0.0);
-        }
-
-        Some(
-            1.0 - ((time.elapsed().as_secs_f32() - self.config.player.sound.fadeout_start)
-                / self.config.player.sound.fadeout_duration),
-        )
-    }
-
-    fn total_sound_duration(&self) -> Duration {
-        Duration::from_secs_f32(
-            self.config.player.sound.fadeout_start + self.config.player.sound.fadeout_duration,
-        )
-    }
-
-    fn alpha(color: Color32, alpha: f32) -> Color32 {
-        Color32::from_rgba_unmultiplied(
-            color.r(),
-            color.g(),
-            color.b(),
-            (alpha.clamp(0.0, 1.0) * 255.0) as u8,
-        )
     }
 
     pub(super) fn player_color(color: i32) -> Color32 {
@@ -135,16 +80,16 @@ impl AppState {
 
         let stroke = Stroke::new(line_width, color);
 
-        let Some((tl, tr, bl, br)) = self.projected_world_bounds(player, data) else {
+        let Some(corners) = self.projected_world_bounds(player, data) else {
             return;
         };
 
         if self.config.player.draw_box != DrawMode::None {
             if self.config.player.box_mode == BoxMode::Gap {
-                self.draw_projected_gap_box(painter, tl, tr, bl, br, stroke);
+                corners.draw_projected_gap(painter, stroke);
             } else {
                 painter.rect(
-                    egui::Rect::from_min_max(tl, br),
+                    egui::Rect::from_min_max(corners.tl, corners.br),
                     0,
                     Color32::TRANSPARENT,
                     stroke,
@@ -153,14 +98,14 @@ impl AppState {
             }
         }
 
-        let edge = tl - bl;
+        let edge = corners.tl - corners.bl;
         let edge_length = edge.length();
         if edge_length > f32::EPSILON {
             let direction = edge / edge_length;
             let outward = egui::vec2(direction.y, -direction.x);
             let mut offset = outward * line_width * 2.0;
             let draw_bar = |offset: egui::Vec2, fraction: f32, color: Color32| {
-                let start = bl + offset;
+                let start = corners.bl + offset;
                 painter.line_segment(
                     [start, start + edge * fraction.clamp(0.0, 1.0)],
                     Stroke::new(line_width, Self::alpha(color, alpha)),
@@ -190,7 +135,7 @@ impl AppState {
             } else {
                 cat.color
             };
-            let anchor = self.box_anchor(tl, tr, bl, br, cat.position, pad, offset);
+            let anchor = corners.anchor(cat.position, pad, offset);
             self.text_sized(
                 painter,
                 &player.name,
@@ -210,7 +155,7 @@ impl AppState {
             } else {
                 cat.color
             };
-            let anchor = self.box_anchor(tl, tr, bl, br, cat.position, pad, offset);
+            let anchor = corners.anchor(cat.position, pad, offset);
             if player.has_defuser {
                 self.text_sized(
                     painter,
@@ -223,7 +168,7 @@ impl AppState {
                 offset += fs;
             }
             if player.has_bomb {
-                let anchor = self.box_anchor(tl, tr, bl, br, cat.position, pad, offset);
+                let anchor = corners.anchor(cat.position, pad, offset);
                 self.text_sized(
                     painter,
                     "\u{e01e}",
@@ -245,7 +190,7 @@ impl AppState {
                 cat.color
             };
 
-            let anchor = self.box_anchor(tl, tr, bl, br, cat.position, pad, offset);
+            let anchor = corners.anchor(cat.position, pad, offset);
 
             if player.has_helmet {
                 self.text_sized(
@@ -283,7 +228,7 @@ impl AppState {
             } else {
                 ammo_cat.color
             };
-            let icon_anchor = self.box_anchor(tl, tr, bl, br, icon_cat.position, 0.0, 0.0);
+            let icon_anchor = corners.anchor(icon_cat.position, 0.0, 0.0);
             self.text_sized(
                 painter,
                 player.weapon.to_icon().to_string(),
@@ -293,7 +238,7 @@ impl AppState {
                 ifs,
             );
             if player.ammo.0 >= 0 {
-                let ammo_anchor = self.box_anchor(tl, tr, bl, br, ammo_cat.position, 0.0, afs);
+                let ammo_anchor = corners.anchor(ammo_cat.position, 0.0, afs);
                 self.text_sized(
                     painter,
                     format!("{}/{}", player.ammo.0, player.ammo.1),
@@ -383,125 +328,6 @@ impl AppState {
         };
         let points = vec![anchor, target];
         painter.line(points, stroke);
-    }
-
-    pub fn calculate_box_corners<K>(
-        screen_bones: &HashMap<K, Pos2>,
-    ) -> Option<(Pos2, Pos2, Pos2, Pos2)> {
-        let screen_positions: Vec<&Pos2> = screen_bones.values().collect();
-
-        if screen_positions.len() < 2 {
-            return None;
-        }
-
-        let min_x = screen_positions
-            .iter()
-            .map(|p| p.x)
-            .reduce(f32::min)
-            .unwrap();
-        let max_x = screen_positions
-            .iter()
-            .map(|p| p.x)
-            .reduce(f32::max)
-            .unwrap();
-        let min_y = screen_positions
-            .iter()
-            .map(|p| p.y)
-            .reduce(f32::min)
-            .unwrap();
-        let max_y = screen_positions
-            .iter()
-            .map(|p| p.y)
-            .reduce(f32::max)
-            .unwrap();
-
-        let margin_x = (max_x - min_x) * 0.1;
-        let margin_y = (max_y - min_y) * 0.1;
-
-        Some((
-            pos2(min_x - margin_x, min_y - margin_y),
-            pos2(max_x + margin_x, min_y - margin_y),
-            pos2(min_x - margin_x, max_y + margin_y),
-            pos2(max_x + margin_x, max_y + margin_y),
-        ))
-    }
-
-    fn draw_projected_gap_box(
-        &self,
-        painter: &Painter,
-        tl: Pos2,
-        tr: Pos2,
-        bl: Pos2,
-        br: Pos2,
-        stroke: Stroke,
-    ) {
-        let width = (tr - tl).length();
-        let height = (bl - tl).length();
-        let gap = width.max(height) / 8.0;
-        let corner = width.max(height) / 4.0 - 2.0;
-        let mark = |point: Pos2, first: Pos2, second: Pos2| {
-            painter.line(
-                vec![
-                    point + (first - point).normalized() * gap,
-                    point,
-                    point + (second - point).normalized() * corner,
-                ],
-                stroke,
-            );
-        };
-        mark(tl, tr, bl);
-        mark(tr, tl, br);
-        mark(bl, br, tl);
-        mark(br, bl, tr);
-    }
-
-    pub fn draw_gap_box(
-        &self,
-        painter: &Painter,
-        tl: Pos2,
-        tr: Pos2,
-        bl: Pos2,
-        br: Pos2,
-        stroke: Stroke,
-    ) {
-        let gap_size = (tr.x - tl.x) / 8.0; // eighth of width
-        let corner_length = (tr.x - tl.x) / 4.0 - 2.0; // quarter width minus small offset
-
-        painter.line(
-            vec![
-                pos2(tl.x + gap_size, tl.y),
-                tl,
-                pos2(tl.x, tl.y + corner_length),
-            ],
-            stroke,
-        );
-
-        painter.line(
-            vec![
-                pos2(tr.x - gap_size, tr.y),
-                tr,
-                pos2(tr.x, tr.y + corner_length),
-            ],
-            stroke,
-        );
-
-        painter.line(
-            vec![
-                pos2(bl.x + gap_size, bl.y),
-                bl,
-                pos2(bl.x, bl.y - corner_length),
-            ],
-            stroke,
-        );
-
-        painter.line(
-            vec![
-                pos2(br.x - gap_size, br.y),
-                br,
-                pos2(br.x, br.y - corner_length),
-            ],
-            stroke,
-        );
     }
 
     fn skeleton(&self, painter: &Painter, player: &PlayerData, data: &Data, alpha: Option<f32>) {
@@ -597,100 +423,5 @@ impl AppState {
 
         let radius = (spine.y - neck.y).abs() / 2.4;
         painter.circle_stroke(head, radius, stroke);
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn box_anchor(
-        &self,
-        tl: Pos2,
-        tr: Pos2,
-        bl: Pos2,
-        br: Pos2,
-        position: TextPosition,
-        pad: f32,
-        offset: f32,
-    ) -> Pos2 {
-        let top = pos2((tl.x + tr.x) / 2.0, tl.y);
-        let bottom = pos2((bl.x + br.x) / 2.0, bl.y);
-        let center = pos2((tl.x + br.x) / 2.0, (tl.y + bl.y) / 2.0);
-        let center_left = pos2(tl.x, (tl.y + bl.y) / 2.0);
-        let center_right = pos2(tr.x, (tr.y + br.y) / 2.0);
-        match position {
-            TextPosition::TopLeft => pos2(tl.x + pad, tl.y + offset),
-            TextPosition::TopCenter => pos2(top.x, tl.y + offset),
-            TextPosition::TopRight => pos2(tr.x + pad, tr.y + offset),
-            TextPosition::CenterLeft => pos2(center_left.x + pad, center_left.y + offset),
-            TextPosition::Center => pos2(center.x, center.y + offset),
-            TextPosition::CenterRight => pos2(center_right.x + pad, center_right.y + offset),
-            TextPosition::BottomLeft => pos2(bl.x + pad, bl.y + offset),
-            TextPosition::BottomCenter => pos2(bottom.x, bl.y + offset),
-            TextPosition::BottomRight => pos2(br.x + pad, bl.y + offset),
-        }
-    }
-
-    fn projected_world_bounds(
-        &self,
-        player: &PlayerData,
-        data: &Data,
-    ) -> Option<(Pos2, Pos2, Pos2, Pos2)> {
-        let min = player.collision_mins;
-        let max = player.collision_maxs;
-        if !min.is_finite() || !max.is_finite() || min.cmpgt(max).any() || min == max {
-            return None;
-        }
-        const SAMPLES: usize = CYLINDER_SAMPLES;
-        let center = (min + max) * 0.5;
-        let radius = 0.5 * (max.x - min.x).abs().max((max.y - min.y).abs());
-        let mut points = [Pos2::ZERO; CYLINDER_SAMPLES * 2];
-        for layer in 0..2 {
-            let z = if layer == 0 { min.z } else { max.z };
-            for i in 0..SAMPLES {
-                let angle = std::f32::consts::TAU * i as f32 / SAMPLES as f32;
-                let local = glam::Vec3::new(
-                    center.x + radius * angle.cos(),
-                    center.y + radius * angle.sin(),
-                    z,
-                );
-                points[layer * SAMPLES + i] =
-                    world_to_screen(&player.collision_transform.transform_point3(local), data)?;
-            }
-        }
-        let left = (0..SAMPLES).min_by(|a, b| {
-            points[*a]
-                .x
-                .min(points[*a + SAMPLES].x)
-                .partial_cmp(&points[*b].x.min(points[*b + SAMPLES].x))
-                .unwrap_or(std::cmp::Ordering::Equal)
-        })?;
-        let right = (0..SAMPLES).max_by(|a, b| {
-            points[*a]
-                .x
-                .max(points[*a + SAMPLES].x)
-                .partial_cmp(&points[*b].x.max(points[*b + SAMPLES].x))
-                .unwrap_or(std::cmp::Ordering::Equal)
-        })?;
-        Some((
-            points[left + SAMPLES],
-            points[right + SAMPLES],
-            points[left],
-            points[right],
-        ))
-    }
-
-    pub fn update_player_sounds(&mut self) {
-        let data = self.data.lock();
-
-        for player in &data.players {
-            let Some(sound) = &player.sound else {
-                continue;
-            };
-
-            self.player_sounds
-                .insert(player.steam_id, (Instant::now(), *sound));
-        }
-
-        let total_duration = self.total_sound_duration();
-        self.player_sounds
-            .retain(|_, (time, _)| time.elapsed() < total_duration);
     }
 }
