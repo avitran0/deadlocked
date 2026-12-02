@@ -49,7 +49,9 @@ impl AppState {
     }
 
     pub fn send_grenades_game(&self) {
-        self.send_message_game(GameMessage::Grenades(Box::new(self.grenades.clone())));
+        self.send_message_game(GameMessage::Grenades(Box::new(
+            self.grenade_ui.grenades.clone(),
+        )));
     }
 
     pub fn send_message_game(&self, message: GameMessage) {
@@ -61,7 +63,7 @@ impl AppState {
     pub fn send_config_radar(&self) {
         self.send_message_radar(RadarMessage::Config {
             config: self.config.radar.clone(),
-            uuid: self.app_config.radar_uuid,
+            uuid: self.config_files.app_config.radar_uuid,
         });
         self.save();
     }
@@ -73,23 +75,27 @@ impl AppState {
     }
 
     fn save(&self) {
-        write_config(&self.config, &self.current_config);
+        write_config(&self.config, &self.config_files.current);
     }
 
     pub(crate) fn gui(&mut self, ui: &mut Ui) {
-        ui.ctx().set_pixels_per_point(self.display_scale);
+        ui.ctx().set_pixels_per_point(self.gui_state.display_scale);
         egui::Panel::left("sidebar")
             .resizable(false)
             .show(ui, |ui| {
-                ui.selectable_value(&mut self.current_tab, Tab::Aimbot, "Aimbot");
-                ui.selectable_value(&mut self.current_tab, Tab::Player, "Player");
-                ui.selectable_value(&mut self.current_tab, Tab::Hud, "Hud");
-                ui.selectable_value(&mut self.current_tab, Tab::Hitmarker, "Hitmarker");
-                ui.selectable_value(&mut self.current_tab, Tab::Grenades, "Grenades");
-                ui.selectable_value(&mut self.current_tab, Tab::Unsafe, "Unsafe");
-                ui.selectable_value(&mut self.current_tab, Tab::Radar, "Radar");
-                ui.selectable_value(&mut self.current_tab, Tab::Config, "Config");
-                ui.selectable_value(&mut self.current_tab, Tab::Application, "Application");
+                ui.selectable_value(&mut self.gui_state.current_tab, Tab::Aimbot, "Aimbot");
+                ui.selectable_value(&mut self.gui_state.current_tab, Tab::Player, "Player");
+                ui.selectable_value(&mut self.gui_state.current_tab, Tab::Hud, "Hud");
+                ui.selectable_value(&mut self.gui_state.current_tab, Tab::Hitmarker, "Hitmarker");
+                ui.selectable_value(&mut self.gui_state.current_tab, Tab::Grenades, "Grenades");
+                ui.selectable_value(&mut self.gui_state.current_tab, Tab::Unsafe, "Unsafe");
+                ui.selectable_value(&mut self.gui_state.current_tab, Tab::Radar, "Radar");
+                ui.selectable_value(&mut self.gui_state.current_tab, Tab::Config, "Config");
+                ui.selectable_value(
+                    &mut self.gui_state.current_tab,
+                    Tab::Application,
+                    "Application",
+                );
 
                 ui.with_layout(egui::Layout::bottom_up(Align::Min), |ui| {
                     ui.label(concat!("v", env!("CARGO_PKG_VERSION")));
@@ -116,7 +122,7 @@ impl AppState {
                 });
             });
 
-        egui::CentralPanel::default().show(ui, |ui| match self.current_tab {
+        egui::CentralPanel::default().show(ui, |ui| match self.gui_state.current_tab {
             Tab::Aimbot => self.aimbot_settings(ui),
             Tab::Player => self.player_settings(ui),
             Tab::Hud => self.hud_settings(ui),
@@ -130,7 +136,7 @@ impl AppState {
 
         self.render_text_popups(ui);
 
-        if self.update_popup {
+        if self.popups.update {
             let mut close = false;
             egui::Window::new("Update Available")
                 .id(egui::Id::unique("update_popup"))
@@ -158,11 +164,11 @@ impl AppState {
                     }
                 });
             if close {
-                self.update_popup = false;
+                self.popups.update = false;
             }
         }
 
-        if self.debug_popup {
+        if self.popups.debug {
             let mut close = false;
             egui::Window::new("Debug Mode Warning")
                 .id(egui::Id::unique("debug_mode_warning_popup"))
@@ -178,11 +184,11 @@ impl AppState {
                     }
                 });
             if close {
-                self.debug_popup = false;
+                self.popups.debug = false;
             }
         }
 
-        if self.omarchy_popup {
+        if self.popups.omarchy {
             let mut close = false;
             egui::Window::new("Omarchy Warning")
                 .id(egui::Id::unique("omarchy_warning_popup"))
@@ -219,17 +225,17 @@ impl AppState {
                     }
                 });
             if close {
-                self.omarchy_popup = false;
+                self.popups.omarchy = false;
             }
         }
     }
 
     fn weapon_config(&mut self) -> &mut WeaponConfig {
-        if self.aimbot_tab == AimbotTab::Weapon {
+        if self.gui_state.aimbot_tab == AimbotTab::Weapon {
             self.config
                 .aim
                 .weapons
-                .get_mut(&self.aimbot_weapon)
+                .get_mut(&self.gui_state.aimbot_weapon)
                 .unwrap()
         } else {
             &mut self.config.aim.global
@@ -243,84 +249,84 @@ impl AppState {
             ui,
             "Status Text",
             &mut text.status_text,
-            &mut self.text_popup,
+            &mut self.popups.text,
             "status_text",
         );
         changed |= text_settings_popup(
             ui,
             "Player Name",
             &mut text.player_name,
-            &mut self.text_popup,
+            &mut self.popups.text,
             "player_name",
         );
         changed |= text_settings_popup(
             ui,
             "Player Armor Tags",
             &mut text.player_armor_tags,
-            &mut self.text_popup,
+            &mut self.popups.text,
             "player_armor_tags",
         );
         changed |= text_settings_popup(
             ui,
             "Player Tool Tags",
             &mut text.player_tool_tags,
-            &mut self.text_popup,
+            &mut self.popups.text,
             "player_tool_tags",
         );
         changed |= text_settings_popup(
             ui,
             "Weapon Icon",
             &mut text.weapon_icon,
-            &mut self.text_popup,
+            &mut self.popups.text,
             "weapon_icon",
         );
         changed |= text_settings_popup(
             ui,
             "Ammo",
             &mut text.ammo_text,
-            &mut self.text_popup,
+            &mut self.popups.text,
             "ammo_text",
         );
         changed |= text_settings_popup(
             ui,
             "Weapon Name",
             &mut text.weapon_name,
-            &mut self.text_popup,
+            &mut self.popups.text,
             "weapon_name",
         );
         changed |= text_settings_popup(
             ui,
             "Bomb Timer",
             &mut text.bomb_timer,
-            &mut self.text_popup,
+            &mut self.popups.text,
             "bomb_timer",
         );
         changed |= text_settings_popup(
             ui,
             "Grenade Name",
             &mut text.grenade_name,
-            &mut self.text_popup,
+            &mut self.popups.text,
             "grenade_name",
         );
         changed |= text_settings_popup(
             ui,
             "Grenade Lineup",
             &mut text.grenade_lineup,
-            &mut self.text_popup,
+            &mut self.popups.text,
             "grenade_lineup",
         );
         changed |= text_settings_popup(
             ui,
             "Keybind List",
             &mut text.keybind_list,
-            &mut self.text_popup,
+            &mut self.popups.text,
             "keybind_list",
         );
         changed |= text_settings_popup(
             ui,
             "Spectator List",
             &mut text.spectator_list,
-            &mut self.text_popup,
+            &mut self.popups.text,
             "spectator_list",
         );
         if changed {

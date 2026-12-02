@@ -261,7 +261,7 @@ impl AppState {
             return;
         }
 
-        let Some(started) = self.hitmarker_started else {
+        let Some(started) = self.hitmarker.started else {
             return;
         };
         let duration = config.duration.max(0.001);
@@ -270,7 +270,7 @@ impl AppState {
             return;
         }
 
-        let base = if self.hitmarker_kill {
+        let base = if self.hitmarker.kill {
             config.kill_color
         } else {
             config.color

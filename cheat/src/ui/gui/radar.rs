@@ -46,13 +46,13 @@ impl AppState {
         collapsing_open(ui, "Session", |ui| {
             ui.horizontal(|ui| {
                 ui.label("Session UUID:");
-                ui.monospace(self.app_config.radar_uuid.to_string());
+                ui.monospace(self.config_files.app_config.radar_uuid.to_string());
             });
 
             let link = format!(
                 "https://radar.avitrano.com/?url={}&game={}",
                 urlencoding::encode(&self.config.radar.url),
-                self.app_config.radar_uuid
+                self.config_files.app_config.radar_uuid
             );
             let connected = matches!(self.radar_status, RadarStatus::Connected);
 
@@ -70,8 +70,8 @@ impl AppState {
                 .on_hover_text("Disconnect and create a new radar session")
                 .clicked()
             {
-                self.app_config.radar_uuid = Uuid::new_v4();
-                write_app_config(&self.app_config);
+                self.config_files.app_config.radar_uuid = Uuid::new_v4();
+                write_app_config(&self.config_files.app_config);
                 self.radar_status = RadarStatus::Disconnected;
                 self.send_config_radar();
             }

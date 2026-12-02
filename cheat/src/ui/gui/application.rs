@@ -44,8 +44,8 @@ impl AppState {
             ui.separator();
 
             if checkbox(ui, "Show Overlay", &mut self.overlay_enabled) {
-                self.app_config.overlay_enabled = self.overlay_enabled;
-                write_app_config(&self.app_config);
+                self.config_files.app_config.overlay_enabled = self.overlay_enabled;
+                write_app_config(&self.config_files.app_config);
             }
         });
     }

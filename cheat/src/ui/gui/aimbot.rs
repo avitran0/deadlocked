@@ -17,10 +17,15 @@ pub enum AimbotTab {
 impl AppState {
     pub fn aimbot_settings(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
-            ui.selectable_value(&mut self.aimbot_tab, AimbotTab::Global, "Global");
-            ui.selectable_value(&mut self.aimbot_tab, AimbotTab::Weapon, "Weapon");
-            if self.aimbot_tab == AimbotTab::Weapon {
-                combo_box(ui, "aimbot_weapon", "Weapon", &mut self.aimbot_weapon);
+            ui.selectable_value(&mut self.gui_state.aimbot_tab, AimbotTab::Global, "Global");
+            ui.selectable_value(&mut self.gui_state.aimbot_tab, AimbotTab::Weapon, "Weapon");
+            if self.gui_state.aimbot_tab == AimbotTab::Weapon {
+                combo_box(
+                    ui,
+                    "aimbot_weapon",
+                    "Weapon",
+                    &mut self.gui_state.aimbot_weapon,
+                );
             }
         });
         ui.separator();
@@ -44,7 +49,7 @@ impl AppState {
                 self.send_config_game();
             }
 
-            if self.aimbot_tab == AimbotTab::Weapon
+            if self.gui_state.aimbot_tab == AimbotTab::Weapon
                 && checkbox_hover(
                     ui,
                     "Enable Override",
@@ -216,7 +221,7 @@ impl AppState {
 
     fn aimbot_right(&mut self, ui: &mut Ui) {
         collapsing_open(ui, "Triggerbot", |ui| {
-            if self.aimbot_tab == AimbotTab::Weapon
+            if self.gui_state.aimbot_tab == AimbotTab::Weapon
                 && checkbox(
                     ui,
                     "Enable Override",
@@ -337,7 +342,7 @@ impl AppState {
         });
 
         collapsing_open(ui, "RCS", |ui| {
-            if self.aimbot_tab == AimbotTab::Weapon
+            if self.gui_state.aimbot_tab == AimbotTab::Weapon
                 && checkbox(
                     ui,
                     "Enable Override",

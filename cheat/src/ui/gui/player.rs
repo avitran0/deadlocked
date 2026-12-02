@@ -202,7 +202,7 @@ impl AppState {
                 {
                     self.send_config_game();
                 }
-                text_settings_button(ui, &mut self.text_popup, "player_name");
+                text_settings_button(ui, &mut self.popups.text, "player_name");
             });
 
             ui.horizontal(|ui| {
@@ -212,12 +212,12 @@ impl AppState {
                 {
                     self.send_config_game();
                 }
-                text_settings_button(ui, &mut self.text_popup, "weapon_icon");
+                text_settings_button(ui, &mut self.popups.text, "weapon_icon");
             });
 
             ui.horizontal(|ui| {
                 ui.label("Ammo");
-                text_settings_button(ui, &mut self.text_popup, "ammo_text");
+                text_settings_button(ui, &mut self.popups.text, "ammo_text");
             });
 
             ui.horizontal(|ui| {
@@ -227,7 +227,7 @@ impl AppState {
                 {
                     self.send_config_game();
                 }
-                text_settings_button(ui, &mut self.text_popup, "player_tool_tags");
+                text_settings_button(ui, &mut self.popups.text, "player_tool_tags");
             });
 
             ui.horizontal(|ui| {
@@ -237,7 +237,7 @@ impl AppState {
                 {
                     self.send_config_game();
                 }
-                text_settings_button(ui, &mut self.text_popup, "player_armor_tags");
+                text_settings_button(ui, &mut self.popups.text, "player_armor_tags");
             });
         });
 

@@ -25,7 +25,7 @@ The built-in update checker compares against the latest release tag and will pro
 > [!NOTE]
 > Running NixOS, Fedora Atomic, Hyprland (Legacy .conf config)?
 >
-> See the [compatibility,md](compatibility.md).
+> See the [compatibility.md](docs/compatibility.md).
 
 Download the [latest release](https://github.com/avitran0/deadlocked/releases). Each release contains the `deadlocked` (or `deadlocked-reduced-models`) binary and `setup.sh`.
 
@@ -119,7 +119,7 @@ cargo run --release --bin deadlocked
 - Sniper crosshair
 - Bomb timer
 - Grenade lineup alignment
-- Web radar ([FAQ](radar.md))
+- Web radar ([FAQ](docs/radar.md))
 
 ### Unsafe
 
@@ -162,7 +162,7 @@ Configs are saved in `$XDG_CONFIG_HOME` with fallback to `$HOME/.config`. Otherw
 - i3
 - OpenBox
 - XFCE
-- Hyprland (tweaks may be needed, no guarantees; see [compatibility.md](compatibility.md/#hyprland))
+- Hyprland (tweaks may be needed, no guarantees; see [compatibility.md](docs/compatibility.md#hyprland))
 
 </details>
 

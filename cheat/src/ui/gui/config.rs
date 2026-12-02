@@ -23,30 +23,31 @@ impl AppState {
 
             collapsing_open(right, "Configs", |right| {
                 if right.button("Refresh").clicked() {
-                    self.available_configs = available_configs();
-                    self.grenades = read_grenades();
+                    self.config_files.available = available_configs();
+                    self.grenade_ui.grenades = read_grenades();
                     self.send_grenades_game();
                 }
 
                 right.horizontal(|right| {
-                    if right.button("+").clicked() && !self.new_config_name.is_empty() {
-                        if !self.new_config_name.ends_with(".toml") {
-                            self.new_config_name.push_str(".toml");
+                    if right.button("+").clicked() && !self.config_files.new_name.is_empty() {
+                        if !self.config_files.new_name.ends_with(".toml") {
+                            self.config_files.new_name.push_str(".toml");
                         }
-                        let path = CONFIG_PATH.join(&self.new_config_name);
+                        let path = CONFIG_PATH.join(&self.config_files.new_name);
                         write_config(&self.config, &path);
-                        self.new_config_name.clear();
-                        self.current_config = path;
-                        self.app_config.config_name = self
-                            .current_config
+                        self.config_files.new_name.clear();
+                        self.config_files.current = path;
+                        self.config_files.app_config.config_name = self
+                            .config_files
+                            .current
                             .file_name()
                             .unwrap()
                             .to_string_lossy()
                             .into_owned();
-                        write_app_config(&self.app_config);
-                        self.available_configs = available_configs();
+                        write_app_config(&self.config_files.app_config);
+                        self.config_files.available = available_configs();
                     }
-                    right.text_edit_singleline(&mut self.new_config_name);
+                    right.text_edit_singleline(&mut self.config_files.new_name);
                 });
 
                 scroll(right, "config_right", |right| self.config_right(right));
@@ -100,11 +101,11 @@ impl AppState {
         let mut clicked_config = None;
         let mut delete = None;
 
-        for config in &self.available_configs {
+        for config in &self.config_files.available {
             ui.horizontal(|ui| {
                 if ui
                     .add(Button::selectable(
-                        *config == self.current_config,
+                        *config == self.config_files.current,
                         config.file_name().unwrap().to_str().unwrap(),
                     ))
                     .clicked()
@@ -121,14 +122,15 @@ impl AppState {
 
         if let Some(config_path) = clicked_config {
             self.config = parse_config(&config_path);
-            self.current_config = config_path;
-            self.app_config.config_name = self
-                .current_config
+            self.config_files.current = config_path;
+            self.config_files.app_config.config_name = self
+                .config_files
+                .current
                 .file_name()
                 .unwrap()
                 .to_string_lossy()
                 .into_owned();
-            write_app_config(&self.app_config);
+            write_app_config(&self.config_files.app_config);
             self.send_config_game();
             ui.ctx().global_style_mut(|style| {
                 style.visuals.selection.bg_fill = self.config.accent_color
@@ -137,16 +139,17 @@ impl AppState {
 
         if let Some(config) = delete {
             delete_config(&config);
-            self.available_configs = available_configs();
-            self.current_config = self.available_configs[0].clone();
-            self.app_config.config_name = self
-                .current_config
+            self.config_files.available = available_configs();
+            self.config_files.current = self.config_files.available[0].clone();
+            self.config_files.app_config.config_name = self
+                .config_files
+                .current
                 .file_name()
                 .unwrap()
                 .to_string_lossy()
                 .into_owned();
-            write_app_config(&self.app_config);
-            self.config = parse_config(&self.current_config);
+            write_app_config(&self.config_files.app_config);
+            self.config = parse_config(&self.config_files.current);
         }
     }
 }

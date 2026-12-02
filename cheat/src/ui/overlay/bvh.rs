@@ -214,34 +214,37 @@ impl AppState {
             || !data.bvh_available
             || data.map_name.is_empty()
         {
-            self.bvh = None;
-            self.bvh_map.clear();
-            self.bvh_build_date.clear();
-            self.last_bvh_load = None;
+            self.bvh_overlay.bvh = None;
+            self.bvh_overlay.map.clear();
+            self.bvh_overlay.build_date.clear();
+            self.bvh_overlay.last_load = None;
             return;
         }
 
-        if self.bvh_map != data.map_name || self.bvh_build_date != data.map_build_date {
-            self.bvh = None;
-            self.bvh_map.clone_from(&data.map_name);
-            self.bvh_build_date.clone_from(&data.map_build_date);
-            self.last_bvh_load = None;
+        if self.bvh_overlay.map != data.map_name
+            || self.bvh_overlay.build_date != data.map_build_date
+        {
+            self.bvh_overlay.bvh = None;
+            self.bvh_overlay.map.clone_from(&data.map_name);
+            self.bvh_overlay.build_date.clone_from(&data.map_build_date);
+            self.bvh_overlay.last_load = None;
         }
 
-        if self.bvh.is_some()
+        if self.bvh_overlay.bvh.is_some()
             || self
-                .last_bvh_load
+                .bvh_overlay
+                .last_load
                 .is_some_and(|last| last.elapsed() < BVH_RETRY_INTERVAL)
         {
             return;
         }
 
-        self.last_bvh_load = Some(std::time::Instant::now());
-        self.bvh = load_map(&self.bvh_map, &self.bvh_build_date);
-        if self.bvh.is_none() {
+        self.bvh_overlay.last_load = Some(std::time::Instant::now());
+        self.bvh_overlay.bvh = load_map(&self.bvh_overlay.map, &self.bvh_overlay.build_date);
+        if self.bvh_overlay.bvh.is_none() {
             utils::warn!(
                 "failed to load BVH cache for visualizer on {}",
-                self.bvh_map
+                self.bvh_overlay.map
             );
         }
     }
@@ -250,7 +253,7 @@ impl AppState {
         if !self.config.hud.bvh_debug.enabled || !data.in_game {
             return;
         }
-        let Some(bvh) = &self.bvh else {
+        let Some(bvh) = &self.bvh_overlay.bvh else {
             return;
         };
         if bvh.all_triangles().is_empty() {

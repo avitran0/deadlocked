@@ -105,7 +105,7 @@ impl AppState {
             );
 
             if hit_sound_changed {
-                self.reload_custom_sound();
+                self.hitmarker.audio.reload(&self.config.hud.hitmarker);
                 self.send_config_game();
             }
 
@@ -117,7 +117,7 @@ impl AppState {
             );
 
             if kill_sound_changed {
-                self.reload_custom_sound();
+                self.hitmarker.audio.reload(&self.config.hud.hitmarker);
                 self.send_config_game();
             }
 
@@ -127,10 +127,10 @@ impl AppState {
                     ui.text_edit_singleline(&mut self.config.hud.hitmarker.hit_custom_sound_path);
                 });
                 if ui.button("Load").clicked() {
-                    self.reload_custom_sound();
+                    self.hitmarker.audio.reload(&self.config.hud.hitmarker);
                     self.send_config_game();
                 }
-                if let Some(warning) = &self.hit_custom_sound_warning {
+                if let Some(warning) = self.hitmarker.audio.hit_warning() {
                     ui.label(RichText::new(format!("Hit sound: {warning}")).color(Colors::YELLOW));
                 }
             }
@@ -141,24 +141,28 @@ impl AppState {
                     ui.text_edit_singleline(&mut self.config.hud.hitmarker.kill_custom_sound_path);
                 });
                 if ui.button("Load").clicked() {
-                    self.reload_custom_sound();
+                    self.hitmarker.audio.reload(&self.config.hud.hitmarker);
                     self.send_config_game();
                 }
-                if let Some(warning) = &self.kill_custom_sound_warning {
+                if let Some(warning) = self.hitmarker.audio.kill_warning() {
                     ui.label(RichText::new(format!("Kill sound: {warning}")).color(Colors::YELLOW));
                 }
             }
 
             ui.horizontal(|ui| {
                 if ui.button("Test Hit Sound").clicked() {
-                    self.play_hitmarker_test(false);
+                    self.hitmarker
+                        .audio
+                        .play(false, 1, &self.config.hud.hitmarker);
                 }
                 ui.label("Preview selected sound");
             });
 
             ui.horizontal(|ui| {
                 if ui.button("Test Kill Sound").clicked() {
-                    self.play_hitmarker_test(true);
+                    self.hitmarker
+                        .audio
+                        .play(true, 1, &self.config.hud.hitmarker);
                 }
                 ui.label("Preview selected sound");
             });

@@ -42,7 +42,12 @@ impl AppState {
             let data = self.data.lock();
             (data.in_game, data.hit_sequence, data.kill_sequence)
         };
-        self.update_hitmarker(in_game, hit_sequence, kill_sequence);
+        self.hitmarker.update(
+            &self.config.hud.hitmarker,
+            in_game,
+            hit_sequence,
+            kill_sequence,
+        );
         let data_arc = self.data.clone();
         let data_guard = data_arc.lock();
         let data = &*data_guard;
@@ -268,7 +273,7 @@ impl AppState {
         let position = data.local_player.position;
         let map = &data.map_name;
 
-        let Some(grenades) = self.grenades.get(map) else {
+        let Some(grenades) = self.grenade_ui.grenades.get(map) else {
             return;
         };
 

@@ -1,12 +1,12 @@
 use std::{
     collections::{HashMap, VecDeque},
     ops::{Deref, DerefMut},
-    path::{Path, PathBuf},
+    path::Path,
     sync::Arc,
     time::{Duration, Instant},
 };
 
-use shared::{Data, SoundType, Weapon};
+use shared::{Data, SoundType};
 use utils::{Channel, Mutex};
 use winit::{
     application::ApplicationHandler,
@@ -15,21 +15,18 @@ use winit::{
 };
 
 use crate::{
-    audio::{Audio, builtin_sound},
     config::{
         CONFIG_PATH, Config, DEFAULT_CONFIG_NAME,
-        application::{ApplicationConfig, read_app_config, write_app_config},
-        available_configs,
-        hud::HitmarkerSound,
+        application::{read_app_config, write_app_config},
         parse_config, write_config,
     },
     message::{GameMessage, GameStatus, RadarMessage, RadarStatus, UiMessage},
     os::is_omarchy,
-    parser::bvh::Bvh,
     ui::{
-        grenades::{Grenade, GrenadeList, read_grenades},
-        gui::{Tab, aimbot::AimbotTab},
+        grenades::{Grenade, read_grenades},
+        hitmarker::HitmarkerState,
         overlay::model::ModelRenderer,
+        state::{BvhOverlay, ConfigFiles, GrenadeUi, GuiState, Popups},
         trail::Trail,
         window_context::WindowContext,
     },
@@ -43,50 +40,24 @@ pub struct AppState {
     pub data: Arc<Mutex<Data>>,
 
     pub game_status: GameStatus,
-    pub display_scale: f32,
+    pub radar_status: RadarStatus,
+    pub update_status: UpdateStatus,
+    pub frame_times: VecDeque<Duration>,
+
+    pub config: Config,
+    pub config_files: ConfigFiles,
+    pub gui_state: GuiState,
+    pub popups: Popups,
+    pub hitmarker: HitmarkerState,
+    pub grenade_ui: GrenadeUi,
+    pub bvh_overlay: BvhOverlay,
+
     pub trails: HashMap<usize, Trail>,
     pub player_sounds: HashMap<u64, (Instant, SoundType)>,
-    pub frame_times: VecDeque<Duration>,
-    pub audio: Audio,
-    pub hit_custom_sound: Option<Vec<u8>>,
-    pub hit_custom_sound_warning: Option<String>,
-    pub kill_custom_sound: Option<Vec<u8>>,
-    pub kill_custom_sound_warning: Option<String>,
-    pub last_hit_sequence: u64,
-    pub last_kill_sequence: u64,
-    pub hitmarker_started: Option<Instant>,
-    pub hitmarker_kill: bool,
 
-    pub grenades: GrenadeList,
-    pub new_grenade: Grenade,
-    pub current_grenade: Option<(String, usize)>,
-
-    #[allow(dead_code)]
-    pub app_config: ApplicationConfig,
-    pub config: Config,
-    pub current_config: PathBuf,
-    pub available_configs: Vec<PathBuf>,
-    pub new_config_name: String,
-
-    pub current_tab: Tab,
-    pub aimbot_tab: AimbotTab,
-    pub aimbot_weapon: Weapon,
-
-    pub update_status: UpdateStatus,
-
-    pub text_popup: Option<String>,
-    pub debug_popup: bool,
-    pub update_popup: bool,
-    pub omarchy_popup: bool,
     pub overlay_enabled: bool,
     pub overlay_egui: Option<egui::Context>,
     pub model_renderer: Option<Arc<ModelRenderer>>,
-    pub bvh: Option<Bvh>,
-    pub bvh_map: String,
-    pub bvh_build_date: String,
-    pub last_bvh_load: Option<Instant>,
-
-    pub radar_status: RadarStatus,
 }
 
 pub struct App {
@@ -127,183 +98,48 @@ impl AppState {
             write_app_config(&app_config);
         }
 
-        let current_config = CONFIG_PATH.join(&config_name);
-        let config = parse_config(&current_config);
-        write_config(&config, &current_config);
+        let config = parse_config(&CONFIG_PATH.join(&config_name));
+        let config_files = ConfigFiles::new(app_config, &config_name);
+        write_config(&config, &config_files.current);
         let grenades = read_grenades();
-        write_app_config(&app_config);
+        write_app_config(&config_files.app_config);
 
         let update_status = update::check();
         let update_popup = matches!(update_status, UpdateStatus::Available { .. });
 
-        let overlay_enabled =
-            app_config.overlay_enabled && !std::env::args().any(|arg| arg == "--no-overlay");
+        let overlay_enabled = config_files.app_config.overlay_enabled
+            && !std::env::args().any(|arg| arg == "--no-overlay");
 
-        let audio = Audio::new();
-        let mut state = Self {
+        let hitmarker = HitmarkerState::new(&config.hud.hitmarker);
+        Self {
             channel_game,
             channel_radar,
             data,
-            app_config,
-            config,
-            current_config,
-            available_configs: available_configs(),
-            new_config_name: String::new(),
             game_status: GameStatus::NotStarted,
-            display_scale: 1.0,
+            radar_status: RadarStatus::Disabled,
+            update_status,
+            frame_times: VecDeque::with_capacity(500),
+            config,
+            config_files,
+            gui_state: GuiState::new(),
+            popups: Popups {
+                text: None,
+                debug: cfg!(debug_assertions),
+                update: update_popup,
+                omarchy: is_omarchy(),
+            },
+            hitmarker,
+            grenade_ui: GrenadeUi {
+                grenades,
+                new_grenade: Grenade::new(),
+                current: None,
+            },
+            bvh_overlay: BvhOverlay::default(),
             trails: HashMap::new(),
             player_sounds: HashMap::new(),
-            frame_times: VecDeque::with_capacity(500),
-            audio,
-            hit_custom_sound: None,
-            hit_custom_sound_warning: None,
-            kill_custom_sound: None,
-            kill_custom_sound_warning: None,
-            last_hit_sequence: 0,
-            last_kill_sequence: 0,
-            hitmarker_started: None,
-            hitmarker_kill: false,
-            grenades,
-            new_grenade: Grenade::new(),
-            current_grenade: None,
-            current_tab: Tab::Aimbot,
-            aimbot_tab: AimbotTab::Global,
-            aimbot_weapon: Weapon::AK47,
-            update_status,
-            text_popup: None,
-            debug_popup: cfg!(debug_assertions),
-            update_popup,
-            omarchy_popup: is_omarchy(),
             overlay_enabled,
             overlay_egui: None,
             model_renderer: None,
-            bvh: None,
-            bvh_map: String::new(),
-            bvh_build_date: String::new(),
-            last_bvh_load: None,
-            radar_status: RadarStatus::Disabled,
-        };
-        state.reload_custom_sound();
-        state
-    }
-
-    pub fn reload_custom_sound(&mut self) {
-        if self.config.hud.hitmarker.hit_sound != HitmarkerSound::Custom {
-            self.hit_custom_sound = None;
-            self.hit_custom_sound_warning = None;
-        } else {
-            match std::fs::read(&self.config.hud.hitmarker.hit_custom_sound_path) {
-                Ok(bytes) => match Audio::validate(bytes.clone()) {
-                    Ok(()) => {
-                        self.hit_custom_sound = Some(bytes);
-                        self.hit_custom_sound_warning = None;
-                    }
-                    Err(error) => {
-                        self.hit_custom_sound = None;
-                        self.hit_custom_sound_warning =
-                            Some(format!("Custom sound could not be decoded: {error}"));
-                    }
-                },
-                Err(error) => {
-                    self.hit_custom_sound = None;
-                    self.hit_custom_sound_warning =
-                        Some(format!("Custom sound could not be loaded: {error}"));
-                }
-            }
-        }
-
-        if self.config.hud.hitmarker.kill_sound != HitmarkerSound::Custom {
-            self.kill_custom_sound = None;
-            self.kill_custom_sound_warning = None;
-        } else {
-            match std::fs::read(&self.config.hud.hitmarker.kill_custom_sound_path) {
-                Ok(bytes) => match Audio::validate(bytes.clone()) {
-                    Ok(()) => {
-                        self.kill_custom_sound = Some(bytes);
-                        self.kill_custom_sound_warning = None;
-                    }
-                    Err(error) => {
-                        self.kill_custom_sound = None;
-                        self.kill_custom_sound_warning =
-                            Some(format!("Custom sound could not be decoded: {error}"));
-                    }
-                },
-                Err(error) => {
-                    self.kill_custom_sound = None;
-                    self.kill_custom_sound_warning =
-                        Some(format!("Custom sound could not be loaded: {error}"));
-                }
-            }
-        }
-    }
-
-    pub fn play_hitmarker_test(&self, kill: bool) {
-        let sound = (if kill {
-            &self.kill_custom_sound
-        } else {
-            &self.hit_custom_sound
-        })
-        .as_deref()
-        .unwrap_or_else(|| {
-            builtin_sound(if kill {
-                self.config.hud.hitmarker.kill_sound
-            } else {
-                self.config.hud.hitmarker.hit_sound
-            })
-        });
-        self.audio.play(
-            sound,
-            if kill {
-                self.config.hud.hitmarker.kill_volume
-            } else {
-                self.config.hud.hitmarker.hit_volume
-            },
-        );
-    }
-
-    pub fn update_hitmarker(&mut self, in_game: bool, hit_sequence: u64, kill_sequence: u64) {
-        if !in_game {
-            self.last_hit_sequence = hit_sequence;
-            self.last_kill_sequence = kill_sequence;
-            self.hitmarker_started = None;
-            self.hitmarker_kill = false;
-            return;
-        }
-
-        const MAX_SOUNDS_PER_FRAME: u64 = 4;
-        let hit_count = hit_sequence.saturating_sub(self.last_hit_sequence);
-        let kill_count = kill_sequence.saturating_sub(self.last_kill_sequence);
-        self.last_hit_sequence = hit_sequence;
-        self.last_kill_sequence = kill_sequence;
-        if hit_count == 0 && kill_count == 0 {
-            return;
-        }
-        self.hitmarker_started = Some(Instant::now());
-        self.hitmarker_kill = kill_count > 0;
-
-        if self.config.hud.hitmarker.hit_sound_enabled && !self.hitmarker_kill {
-            let sound = self
-                .hit_custom_sound
-                .as_deref()
-                .unwrap_or_else(|| builtin_sound(self.config.hud.hitmarker.hit_sound));
-
-            let sound_count = hit_count.min(MAX_SOUNDS_PER_FRAME);
-            for _ in 0..sound_count {
-                self.audio.play(sound, self.config.hud.hitmarker.hit_volume);
-            }
-        }
-
-        if self.config.hud.hitmarker.kill_sound_enabled {
-            let sound = self
-                .kill_custom_sound
-                .as_deref()
-                .unwrap_or_else(|| builtin_sound(self.config.hud.hitmarker.kill_sound));
-
-            let sound_count = kill_count.min(MAX_SOUNDS_PER_FRAME);
-            for _ in 0..sound_count {
-                self.audio
-                    .play(sound, self.config.hud.hitmarker.kill_volume);
-            }
         }
     }
 }
@@ -331,8 +167,11 @@ impl App {
         let gui = WindowContext::new(event_loop, false, self.state.config.accent_color);
 
         self.state.config.font.set(gui.egui());
-        self.state.display_scale = gui.window().scale_factor() as f32;
-        utils::info!("detected display scale: {}", self.state.display_scale);
+        self.state.gui_state.display_scale = gui.window().scale_factor() as f32;
+        utils::info!(
+            "detected display scale: {}",
+            self.state.gui_state.display_scale
+        );
         self.gui = Some(gui);
 
         self.create_overlay(event_loop);

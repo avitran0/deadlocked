@@ -136,7 +136,7 @@ impl AppState {
                 if checkbox(ui, "Bomb Timer", &mut self.config.hud.bomb.enabled) {
                     self.send_config_game();
                 }
-                text_settings_button(ui, &mut self.text_popup, "bomb_timer");
+                text_settings_button(ui, &mut self.popups.text, "bomb_timer");
             });
 
             if combo_box(
@@ -156,21 +156,21 @@ impl AppState {
                 if checkbox(ui, "Dropped Weapons", &mut self.config.hud.dropped_weapons) {
                     self.send_config_game();
                 }
-                text_settings_button(ui, &mut self.text_popup, "weapon_name");
+                text_settings_button(ui, &mut self.popups.text, "weapon_name");
             });
 
             ui.horizontal(|ui| {
                 if checkbox(ui, "Keybind List", &mut self.config.hud.keybind_list) {
                     self.send_config_game();
                 }
-                text_settings_button(ui, &mut self.text_popup, "keybind_list");
+                text_settings_button(ui, &mut self.popups.text, "keybind_list");
             });
 
             ui.horizontal(|ui| {
                 if checkbox(ui, "Spectator List", &mut self.config.hud.spectator_list) {
                     self.send_config_game();
                 }
-                text_settings_button(ui, &mut self.text_popup, "spectator_list");
+                text_settings_button(ui, &mut self.popups.text, "spectator_list");
             });
         });
 
@@ -243,17 +243,17 @@ impl AppState {
 
             ui.horizontal(|ui| {
                 ui.label("Status Text");
-                text_settings_button(ui, &mut self.text_popup, "status_text");
+                text_settings_button(ui, &mut self.popups.text, "status_text");
             });
 
             ui.horizontal(|ui| {
                 ui.label("Grenade Name");
-                text_settings_button(ui, &mut self.text_popup, "grenade_name");
+                text_settings_button(ui, &mut self.popups.text, "grenade_name");
             });
 
             ui.horizontal(|ui| {
                 ui.label("Grenade Lineup");
-                text_settings_button(ui, &mut self.text_popup, "grenade_lineup");
+                text_settings_button(ui, &mut self.popups.text, "grenade_lineup");
             });
         });
 
