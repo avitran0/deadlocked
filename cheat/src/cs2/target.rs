@@ -18,8 +18,8 @@ pub struct Target {
 
 impl Target {
     pub fn reset(&mut self) {
-        // This is per-frame target state; the pawn index is cached separately
-        // and must survive target resets because the spotted fallback uses it.
+        // this is per-frame target state; the pawn index is cached separately
+        // and must survive target resets because the spotted fallback uses it
         let local_pawn_index = self.local_pawn_index;
         *self = Target::default();
         self.local_pawn_index = local_pawn_index;

@@ -3,7 +3,7 @@ use std::{path::PathBuf, sync::LazyLock};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::config::{BASE_PATH, DEFAULT_CONFIG_NAME};
+use crate::config::{BASE_PATH, DEFAULT_CONFIG_NAME, files};
 
 pub static APP_CONFIG_PATH: LazyLock<PathBuf> = LazyLock::new(|| BASE_PATH.join("deadlocked.toml"));
 
@@ -28,25 +28,16 @@ impl Default for ApplicationConfig {
 }
 
 pub fn read_app_config() -> ApplicationConfig {
-    if !APP_CONFIG_PATH.exists() {
-        return ApplicationConfig::default();
-    }
-
-    let Ok(config_string) = std::fs::read_to_string(APP_CONFIG_PATH.as_path()) else {
-        return ApplicationConfig::default();
-    };
-
-    let config = toml::from_str(&config_string);
-    config.unwrap_or_default()
+    files::load("application settings", APP_CONFIG_PATH.as_path(), |text| {
+        toml::from_str(text).map_err(|err| err.to_string())
+    })
 }
 
 #[allow(dead_code)]
 pub fn write_app_config(config: &ApplicationConfig) {
-    let Ok(out) = toml::to_string(config) else {
-        utils::warn!("failed to serialize application config");
-        return;
-    };
-    if let Err(err) = std::fs::write(APP_CONFIG_PATH.as_path(), out) {
-        utils::warn!("failed to write application config: {err}");
-    }
+    files::store(
+        "application settings",
+        APP_CONFIG_PATH.as_path(),
+        toml::to_string(config).map_err(|err| err.to_string()),
+    );
 }

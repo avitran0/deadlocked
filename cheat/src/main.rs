@@ -7,12 +7,13 @@ use utils::{
 };
 use winit::platform::x11::EventLoopBuilderExtX11;
 
-use crate::{config::BASE_PATH, os::mouse::check_uinput, parser::clear_cache, ui::app::App};
+use crate::{config::BASE_PATH, parser::clear_cache, ui::app::App};
 
 mod audio;
 mod config;
 mod constants;
 mod cs2;
+mod error;
 mod font;
 mod game;
 mod math;
@@ -39,10 +40,6 @@ fn main() {
     if std::env::args().any(|arg| arg == "--clear-cache") {
         utils::info!("clearing bvh cache");
         clear_cache();
-    }
-
-    if !check_uinput() {
-        return;
     }
 
     let (channel_gui_game, channel_game) = Channel::new();

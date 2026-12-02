@@ -1,11 +1,14 @@
-use std::{collections::HashMap, fs::read_to_string};
+use std::collections::HashMap;
 
 use glam::{Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 use shared::Weapon;
 use uuid::Uuid;
 
-use crate::{config::BASE_PATH, constants::GRENADE_FILE_NAME};
+use crate::{
+    config::{BASE_PATH, files},
+    constants::GRENADE_FILE_NAME,
+};
 
 pub type GrenadeList = HashMap<String, Vec<Grenade>>;
 
@@ -51,33 +54,16 @@ pub fn read_grenades() -> GrenadeList {
     let path = BASE_PATH.join(GRENADE_FILE_NAME);
     if !path.exists() {
         utils::info!("no grenade list found");
-        return GrenadeList::default();
     }
-
-    let grenade_list_file = match read_to_string(path) {
-        Ok(file) => file,
-        Err(err) => {
-            utils::warn!("failed to read grenade list: {err}");
-            return GrenadeList::default();
-        }
-    };
-
-    match serde_json::from_str(&grenade_list_file) {
-        Ok(grenades) => grenades,
-        Err(err) => {
-            utils::warn!("grenade list file invalid: {err}");
-            GrenadeList::default()
-        }
-    }
+    files::load("grenade list", &path, |text| {
+        serde_json::from_str(text).map_err(|err| err.to_string())
+    })
 }
 
 pub fn write_grenades(grenades: &GrenadeList) {
-    let Ok(out) = serde_json::to_string(grenades) else {
-        utils::warn!("failed to serialize grenade list");
-        return;
-    };
-    let path = BASE_PATH.join(GRENADE_FILE_NAME);
-    if let Err(err) = std::fs::write(path, out) {
-        utils::warn!("failed to write grenade list: {err}");
-    }
+    files::store(
+        "grenade list",
+        &BASE_PATH.join(GRENADE_FILE_NAME),
+        serde_json::to_string(grenades).map_err(|err| err.to_string()),
+    );
 }

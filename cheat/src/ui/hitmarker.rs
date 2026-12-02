@@ -30,6 +30,7 @@ impl HitmarkerState {
         hit_sequence: u64,
         kill_sequence: u64,
     ) {
+        self.audio.try_recover();
         let hit_count = hit_sequence.saturating_sub(self.last_hit_sequence);
         let kill_count = kill_sequence.saturating_sub(self.last_kill_sequence);
         self.last_hit_sequence = hit_sequence;

@@ -4,6 +4,7 @@ use shared::Weapon;
 
 use crate::{
     config::{CONFIG_PATH, application::ApplicationConfig, available_configs},
+    error::AppError,
     parser::bvh::Bvh,
     ui::{
         grenades::{Grenade, GrenadeList},
@@ -34,6 +35,7 @@ pub struct Popups {
     pub debug: bool,
     pub update: bool,
     pub omarchy: bool,
+    pub errors: Vec<AppError>,
 }
 
 pub struct ConfigFiles {

@@ -17,6 +17,7 @@ use crate::{
 
 pub mod aim;
 pub mod application;
+pub mod files;
 pub mod hud;
 pub mod player;
 pub mod radar;
@@ -85,36 +86,21 @@ pub static CONFIG_PATH: LazyLock<PathBuf> = LazyLock::new(|| {
 });
 
 pub fn parse_config(path: &Path) -> Config {
-    if !path.exists() || path.is_dir() {
-        return Config::default();
-    }
-
-    let Ok(config_string) = std::fs::read_to_string(path) else {
-        return Config::default();
-    };
-
-    match toml::from_str(&config_string) {
-        Ok(config) => {
-            if let Some(file_name) = path.file_name() {
-                utils::info!("loaded config {:?}", file_name);
-            }
-            config
+    files::load("config", path, |text| {
+        let config = toml::from_str(text).map_err(|err| err.to_string())?;
+        if let Some(file_name) = path.file_name() {
+            utils::info!("loaded config {:?}", file_name);
         }
-        Err(err) => {
-            utils::warn!("config file invalid: {err}");
-            Config::default()
-        }
-    }
+        Ok(config)
+    })
 }
 
 pub fn write_config(config: &Config, path: &Path) {
-    let Ok(out) = toml::to_string(config) else {
-        utils::warn!("failed to serialize config");
-        return;
-    };
-    if let Err(err) = std::fs::write(path, out) {
-        utils::warn!("failed to write config: {err}");
-    }
+    files::store(
+        "config",
+        path,
+        toml::to_string(config).map_err(|err| err.to_string()),
+    );
 }
 
 pub fn delete_config(path: &Path) {

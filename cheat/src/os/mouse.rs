@@ -10,6 +10,8 @@ use std::{
 use glam::{IVec2, Vec2};
 use nix::{ioctl_none, ioctl_write_int, ioctl_write_ptr, libc::c_ulong};
 
+use crate::error::AppError;
+
 #[derive(Clone, Copy)]
 struct Timeval {
     seconds: u64,
@@ -101,6 +103,10 @@ impl Mouse {
         if CREATED.swap(true, Ordering::Relaxed) {
             return Err("mouse already initialized".into());
         }
+        Self::create().inspect_err(|_| CREATED.store(false, Ordering::Relaxed))
+    }
+
+    fn create() -> Result<Self, String> {
         let file = File::options()
             .write(true)
             .open("/dev/uinput")
@@ -203,18 +209,28 @@ impl Drop for Mouse {
     }
 }
 
-pub fn check_uinput() -> bool {
+pub fn check_uinput() -> Result<(), AppError> {
     let path = Path::new("/dev/uinput");
     if !path.exists() {
-        utils::error!("the uinput kernel module is not loaded.");
-        utils::error!("this module needs to be loaded for mouse input to work.");
-        utils::error!("please carefully read the readme before using.");
-        return false;
+        return Err(AppError::new(
+            "uinput",
+            "uinput is not available",
+            "/dev/uinput is required for mouse input. deadlocked will retry.",
+        )
+        .fix("Load the module with `sudo modprobe uinput`.")
+        .fix("To load it on every boot, add `uinput` to a file in /etc/modules-load.d/.")
+        .fix("Read the setup section of the readme, or run setup.sh."));
     }
     if let Err(err) = File::options().write(true).open(path) {
-        utils::error!("failed to open /dev/uinput for writing: {err}");
-        utils::error!("check the uinput permissions and whether you ran the setup script.");
-        return false;
+        return Err(AppError::new(
+            "uinput",
+            "No permission to use uinput",
+            "deadlocked will retry when /dev/uinput is writable.",
+        )
+        .details(format!("/dev/uinput: {err}"))
+        .fix("Run setup.sh from the repository, it adds a udev rule and your user to the uinput group.")
+        .fix("Log out and back in (or reboot) after running it, so the new group applies.")
+        .fix("Check the permissions with `ls -l /dev/uinput`."));
     }
-    true
+    Ok(())
 }

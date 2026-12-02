@@ -43,6 +43,7 @@ mod target;
 
 pub struct CS2 {
     is_valid: bool,
+    memory_error: Option<String>,
     process: Process,
     offsets: Offsets,
     input: Input,
@@ -70,6 +71,10 @@ impl CS2 {
         self.grenades = grenades;
     }
 
+    pub fn memory_error(&self) -> Option<&str> {
+        self.memory_error.as_deref()
+    }
+
     pub fn is_valid(&self) -> bool {
         self.is_valid && self.process.is_valid()
     }
@@ -77,8 +82,10 @@ impl CS2 {
     pub fn setup(&mut self) {
         let Some(process) = Process::open(cs2::PROCESS_NAME) else {
             self.is_valid = false;
+            self.memory_error = None;
             return;
         };
+        self.memory_error = process.mem_error().map(str::to_owned);
         utils::info!("process found, pid: {}", process.pid);
         self.process = process;
 
@@ -337,6 +344,7 @@ impl CS2 {
     pub fn new() -> Self {
         Self {
             is_valid: false,
+            memory_error: None,
             process: Process::new(-1),
             offsets: Offsets::default(),
             input: Input::new(),

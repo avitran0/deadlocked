@@ -20,6 +20,7 @@ use crate::{
         application::{read_app_config, write_app_config},
         parse_config, write_config,
     },
+    error::{self, ErrorEvent},
     message::{GameMessage, GameStatus, RadarMessage, RadarStatus, UiMessage},
     os::is_omarchy,
     ui::{
@@ -127,6 +128,7 @@ impl AppState {
                 debug: cfg!(debug_assertions),
                 update: update_popup,
                 omarchy: is_omarchy(),
+                errors: Vec::new(),
             },
             hitmarker,
             grenade_ui: GrenadeUi {
@@ -177,7 +179,7 @@ impl App {
         self.create_overlay(event_loop);
     }
 
-    /// create the overlay window if enabled in ui.
+    /// create the overlay window if enabled in the ui
     fn create_overlay(&mut self, event_loop: &winit::event_loop::ActiveEventLoop) {
         if !self.state.overlay_enabled || self.overlay.is_some() {
             return;
@@ -191,7 +193,7 @@ impl App {
         utils::info!("overlay window created");
     }
 
-    /// destroy the overlay window, frees the GL resourcess in context.
+    /// destroy the overlay window and free the GL resources in its context
     fn destroy_overlay(&mut self) {
         if self.overlay.is_none() {
             return;
@@ -262,6 +264,12 @@ impl App {
     }
 
     fn receive_events(&mut self) {
+        for event in error::drain() {
+            match event {
+                ErrorEvent::Show(error) => self.state.popups.errors.push(error),
+                ErrorEvent::Resolve(id) => self.state.popups.errors.retain(|error| error.id != id),
+            }
+        }
         while let Ok(message) = self.state.channel_game.try_receive() {
             match message {
                 UiMessage::Status(status) => self.state.game_status = status,

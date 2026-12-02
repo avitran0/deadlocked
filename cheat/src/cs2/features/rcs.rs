@@ -10,7 +10,7 @@ use crate::{
     os::mouse::Mouse,
 };
 
-/// Per-axis limits for the acceleration clamp, matched to the old hand-tuned values.
+/// per-axis limits for the acceleration clamp, matched to the old hand-tuned values
 struct AccelTuning {
     multiplier: f32,
     range: (f32, f32),

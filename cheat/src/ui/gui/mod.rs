@@ -136,6 +136,8 @@ impl AppState {
 
         self.render_text_popups(ui);
 
+        self.render_error_popup(ui);
+
         if self.popups.update {
             let mut close = false;
             egui::Window::new("Update Available")
@@ -239,6 +241,51 @@ impl AppState {
                 .unwrap()
         } else {
             &mut self.config.aim.global
+        }
+    }
+
+    fn render_error_popup(&mut self, ui: &mut Ui) {
+        let Some(error) = self.popups.errors.first() else {
+            return;
+        };
+
+        let mut dismiss = false;
+        egui::Window::new(&error.title)
+            .id(egui::Id::unique("error_popup"))
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .max_width(480.0)
+            .show(ui.ctx(), |ui| {
+                ui.label(&error.message);
+                if let Some(details) = &error.details {
+                    egui::CollapsingHeader::new("Details")
+                        .id_salt(("error_details", &error.id))
+                        .show(ui, |ui| {
+                            ui.monospace(details);
+                        });
+                }
+                if !error.fixes.is_empty() {
+                    egui::CollapsingHeader::new("Suggestions")
+                        .id_salt(("error_suggestions", &error.id))
+                        .show(ui, |ui| {
+                            for fix in &error.fixes {
+                                ui.label(format!("\u{2022} {fix}"));
+                            }
+                        });
+                }
+                let remaining = self.popups.errors.len() - 1;
+                ui.horizontal(|ui| {
+                    if ui.button("Dismiss").clicked() {
+                        dismiss = true;
+                    }
+                    if remaining > 0 {
+                        ui.label(format!("{remaining} more"));
+                    }
+                });
+            });
+        if dismiss {
+            self.popups.errors.remove(0);
         }
     }
 

@@ -43,7 +43,7 @@ pub struct AimbotConfig {
     pub fov: f32,
     pub smooth: f32,
     pub inertia: f32,
-    /// Seconds of target motion to lead when aiming.
+    /// seconds of target motion to lead when aiming
     pub prediction_time: f32,
     pub bones: Vec<Bones>,
     pub targeting_mode: TargetingMode,

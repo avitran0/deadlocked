@@ -10,7 +10,7 @@ use crate::{cs2::CS2, os::process::Process};
 const MIN_MODEL_POINTER: usize = 0x1_0000;
 const MAX_MODEL_POINTER: usize = 1 << 47;
 
-// CModel and render-mesh fields (these aren't in the client schema).
+// cmodel and render-mesh fields (these aren't in the client schema)
 const CMODEL_MESHES: usize = 0x78;
 const MESH_HITBOX_DATA: usize = 0x168;
 const HITBOX_COUNT: usize = 0x28;

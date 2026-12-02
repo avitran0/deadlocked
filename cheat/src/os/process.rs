@@ -16,6 +16,7 @@ pub struct Process {
     file: File,
     path: PathBuf,
     pub data_range: RangeInclusive<usize>,
+    mem_error: Option<String>,
 }
 
 impl Process {
@@ -26,14 +27,17 @@ impl Process {
                 path: PathBuf::from(format!("/proc/{pid}")),
                 file: OpenOptions::new().read(true).open("/dev/null").unwrap(),
                 data_range: 0..=0,
+                mem_error: None,
             };
         }
 
+        let mut mem_error = None;
         let file = OpenOptions::new()
             .read(true)
             .open(format!("/proc/{pid}/mem"))
             .unwrap_or_else(|e| {
-                utils::error!("failed to open /proc/{pid}/mem: {e}");
+                utils::warn!("failed to open /proc/{pid}/mem: {e}");
+                mem_error = Some(e.to_string());
                 OpenOptions::new().read(true).open("/dev/null").unwrap()
             });
         let mut ret = Self {
@@ -41,6 +45,7 @@ impl Process {
             path: PathBuf::from(format!("/proc/{pid}")),
             file,
             data_range: 0..=0,
+            mem_error,
         };
 
         let libs: Vec<usize> = cs2::LIBS
@@ -65,6 +70,10 @@ impl Process {
         ret.data_range = min_addr..=max_addr;
 
         ret
+    }
+
+    pub fn mem_error(&self) -> Option<&str> {
+        self.mem_error.as_deref()
     }
 
     pub fn is_valid(&self) -> bool {
